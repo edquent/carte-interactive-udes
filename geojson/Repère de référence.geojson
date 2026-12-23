@@ -1,0 +1,8 @@
+{
+"type": "FeatureCollection",
+"name": "Repère de référence",
+"crs": { "type": "name", "properties": { "name": "urn:ogc:def:crs:OGC:1.3:CRS84" } },
+"features": [
+{ "type": "Feature", "properties": { "MATRICULE": "84L061", "NO_ORIGINE": "84L061", "DESCR_ETAT": "En bon état", "TYPE": "Altimétrie", "Eref": 193000.6391, "Nref": 5027479.3164 }, "geometry": { "type": "Point", "coordinates": [ -71.927500907367374, 45.378342513006778 ] } }
+]
+}

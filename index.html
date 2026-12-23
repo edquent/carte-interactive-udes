@@ -1,0 +1,1714 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17324d">
+  <link rel="manifest" href="manifest.json">
+  <title>Carte interactive — Université de Sherbrooke</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+
+  <!-- ===========================================
+       1. STRUCTURE HTML ET CONFIGURATION VISUELLE
+       =========================================== -->
+    <style>
+    
+    /* Variables globales et couleurs de l'interface */
+    :root { 
+      --ink:#1f2937; 
+      --muted:#64748b; 
+      --panel:#fff; 
+      --line:#dbe2ea; 
+    }
+
+    /* Réinitialisation et dimensionnement des éléments */
+    * { box-sizing:border-box; }
+
+    /* Configuration générale de la page */
+    html, body { 
+      height:100%; 
+      margin:0; 
+      font-family:'Roboto', Arial, Helvetica, sans-serif;
+      color:var(--ink); 
+    }
+
+    /* Organisation générale de l'application */
+    .app { 
+      height:100%; 
+      display:grid; 
+      grid-template-rows:auto minmax(0, 1fr); 
+    }
+
+    /* Mise en forme de l'en-tête principal */
+    header { 
+      padding:12px 18px; 
+      background:#17324d; 
+      color:white; 
+    }
+
+    header h1 { 
+      font-size:19px; 
+      margin:0 0 4px; 
+    }
+
+    header p { 
+      margin:0; 
+      font-size:13px; 
+      opacity:.88; 
+    }
+
+    /* Organisation du panneau latéral et de la carte */
+    .main {
+      min-height:0;
+      min-width:0;
+      display:grid;
+      grid-template-columns:minmax(0, 290px) minmax(0, 1fr);
+    }
+
+    /* Mise en forme du panneau de gestion des couches */
+    aside { 
+      padding:16px; 
+      overflow:auto; 
+      background:#f8fafc; 
+      border-right:1px solid var(--line); 
+    }
+
+    aside h2 { 
+      margin:0 0 12px; 
+      font-size:15px; 
+    }
+
+    /* Présentation des groupes de couches */
+    .group { 
+      margin:0 0 16px; 
+      padding:12px; 
+      border:1px solid var(--line); 
+      border-radius:9px; 
+      background:white; 
+    }
+    
+    .group-actions {
+      display:flex;
+      gap:6px;
+      margin-bottom:10px;
+    }
+    /* Mise en forme des boutons d'activation des groupes */
+    .group-actions button { 
+      flex: 1; 
+      padding: 6px 5px; 
+      border: 1px solid #dbe2ea; 
+      border: 1px solid var(--line);
+      border-radius: 5px; 
+      background: #f8fafc; 
+      color: #17324d; 
+      font-size: 11px; 
+      cursor: pointer; 
+      transition: background 0.2s ease; 
+    }
+
+    .group-actions button:hover { background: #e2eaf2; }
+
+    .group-actions button:focus-visible { 
+      outline: 2px solid #1769aa; 
+      outline-offset: 2px; 
+    }
+    
+    /* Mise en forme des titres des groupes repliables */
+    .group h3 {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      min-width: 0;
+      margin: 0 0 9px;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+      color: #0973fd;
+      cursor: pointer;
+      user-select: none;
+      box-sizing: border-box;
+    }
+
+    .group h3:hover {
+      color:#1769aa;
+    }
+
+    .group h3:focus-visible {
+      outline:2px solid #1769aa;
+      outline-offset:3px;
+      border-radius:3px;
+    }
+
+    /* Gestion de l'affichage des titres des groupes */
+    .group-title {
+      flex: 1 1 auto;
+      min-width: 0;
+      white-space: normal;
+      overflow-wrap: break-word;
+      line-height: 1.4;
+    }
+
+    /* Affichage des compteurs de couches actives */
+    .group-count {
+      flex: 0 0 auto;
+      margin-left: auto;
+      padding: 3px 7px;
+      border-radius: 12px;
+      background: #e2e8f0;
+      color: #334155;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: normal;
+      text-transform: none;
+      white-space: nowrap;
+    }
+
+    /* Indicateur visuel de repliement des groupes */
+    .group h3::after {
+      content: "▼";
+      flex: 0 0 auto;
+      font-size: 10px;
+      transition: transform 0.2s ease;
+    }
+
+    /* Masquage du contenu des groupes repliés */
+    .group.collapsed h3::after { transform: rotate(-90deg); }
+    .group.collapsed > :not(h3) { display: none; }
+
+    /* Présentation des couches et cases à cocher */
+    .layer { 
+      display:flex; 
+      gap:8px; 
+      align-items:center; 
+      margin:9px 0; 
+      font-size:13px; 
+    }
+    
+    .layer input { accent-color:#1769aa; }
+
+    /* Symboles de représentation des couches */
+    .swatch { 
+      width:17px; 
+      height:17px; 
+      flex:0 0 17px; 
+      display:inline-block; 
+    }
+
+    .note { 
+      color:var(--muted); 
+      font-size:12px; 
+      line-height:1.45; 
+    }
+    
+    /* Encadré des informations cartographiques */
+    .map-info {
+      margin-top: 18px;
+      padding: 14px 12px;
+      background: #ffffff;
+      border: 1px solid var(--line);
+      border-left: 3px solid #277da1;
+      border-radius: 6px;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .map-info h4 {
+      margin: 0 0 7px;
+      color: #17324d;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .map-info p {
+      margin: 0 0 12px;
+      color: #475569;
+      text-align: justify;
+      text-justify: inter-word;
+    }
+
+    .map-info strong {
+      color: #17324d;
+      font-weight: 600;
+    }
+
+    .map-info .author {
+      margin-bottom: 0;
+      padding-top: 10px;
+      border-top: 1px solid var(--line);
+    }
+
+    /* Dimensions de la fenêtre cartographique */
+    #map { 
+      height:100%; 
+      min-height:420px; 
+    }
+
+    /* Symboles graphiques de la légende */
+    .legend-symbol { 
+      display:inline-block; 
+      vertical-align:middle; 
+      margin-right:7px; 
+    }
+
+    /* Organisation des lignes de la légende */
+    .legend-row { 
+      margin:5px 0; 
+      font-size:12px; 
+    }
+
+    /* Symbole des entités ponctuelles dans la légende */
+    .legend-point { 
+      width:12px; 
+      height:12px; 
+      border-radius:50%; 
+      border:2px solid white; 
+      box-shadow:0 0 0 1px #334155; 
+    }
+
+    /* Symbole des entités linéaires dans la légende */
+    .legend-line { 
+      width:22px; 
+      height:0; 
+      border-top:4px solid; 
+    }
+
+    /* Symbole des entités surfaciques dans la légende */
+    .legend-poly { 
+      width:17px; 
+      height:12px; 
+      border:2px solid; 
+    }
+
+    
+    /* =========================================================
+        2. PERSONNALISATION DES FENÊTRES CONTEXTUELLES (POPUPS)
+       ========================================================= */
+  
+    /* Dimensions et typographie des fenêtres popup */
+    .leaflet-popup-content {
+      margin: 0;
+      width: 340px;
+      min-width: 0;
+      max-width: calc(100vw - 56px);
+      box-sizing: border-box;
+      font-family: 'Roboto', 'Arial', sans-serif;
+      font-weight: 300;
+    }
+
+    .custom-popup .leaflet-popup-content-wrapper {
+      padding: 0;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    /* Dimensions et typographie des fenêtres popup */
+    .popup-header {
+      padding: 13px 48px 13px 16px;
+      background: #17324d;
+      color: white;
+      border-bottom: 4px solid #277da1;
+    }
+
+    /* Titre et catégorie de la fiche */
+    .popup-title {
+      font-family: 'Roboto', Arial, sans-serif;
+      font-size: 15px;
+      font-weight: 500;
+      letter-spacing: 0.2px;
+    }
+
+    .popup-category {
+      font-size: 9px;
+      letter-spacing: 1px;
+      opacity: 0.8;
+      margin-bottom: 5px;
+      font-family: 'Roboto', Arial, sans-serif;
+      font-weight: 400;
+    }
+
+    /* Zone défilante contenant les informations */
+    .popup-body {
+      max-height: 320px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scrollbar-width: thin;
+      overscroll-behavior:contain;
+      scrollbar-color: #aab7c4 #f1f5f9;
+    }
+
+    /* Mise en forme des tableaux attributaires */
+    .popup-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: 'Roboto', 'Arial', sans-serif;
+      font-size: 12px;
+    }
+
+    .popup-table th,
+    .popup-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e8edf2;
+      font-size: 11.5px;
+      letter-spacing: 0.1px;
+      line-height: 1.45;
+      text-transform: none;
+      vertical-align: middle;
+    }
+
+    .popup-table th {
+      width: 45%;
+      color: #64748b;
+      font-weight: 400;
+      text-align: left;
+    }
+
+    .popup-table td {
+      color: #26384a;
+      font-weight: 300;
+      overflow-wrap: anywhere;
+    }
+
+    /* Séparation des différentes sections */
+    .popup-section td {
+      padding: 11px 12px 9px;
+      background: #edf2f7;
+      color: #17324d;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      border-bottom: 1px solid #dbe2ea;
+    }
+
+    /* Alternance des couleurs des lignes */
+    .popup-even th,
+    .popup-even td { background: #ffffff; }
+
+    .popup-odd th,
+    .popup-odd td { background: #f8fafc; }
+
+    /* Pied de page des fiches descriptives */
+    .popup-footer {
+      padding: 9px 12px;
+      background: #f1f5f9;
+      color: #64748b;
+      font-size: 10px;
+      text-align: center;
+      font-family: 'Roboto', Arial, sans-serif;
+      font-weight: 300;
+    }
+
+    
+    .custom-map-control {
+      background: white;
+      border: 2px solid rgba(0,0,0,0.2);
+      border-radius: 5px;
+      overflow: hidden;
+      box-shadow: 0 1px 5px rgba(0,0,0,0.25);
+    }
+
+    .custom-map-control button {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      border: 0;
+      background: white;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    .custom-map-control button img {
+      width: 19px;
+      height: 19px;
+      object-fit: contain;
+      pointer-events:none;
+    }
+
+    .custom-map-control button:hover { background: #f1f5f9; }
+
+    .custom-map-control button + button { border-top: 1px solid #dbe2ea; }
+
+    .custom-map-control button.active { background: #dbeafe; }
+
+    .custom-map-control button:focus-visible {
+      outline: 2px solid #1769aa;
+      outline-offset: -3px;
+    }
+
+    @media (max-width:700px) {
+
+    .main {
+      grid-template-columns:minmax(0, 1fr);
+      grid-template-rows:auto minmax(300px, 1fr);
+    }
+
+    aside {
+      max-height:34vh;
+      border-right:0;
+      border-bottom:1px solid var(--line);
+    }
+
+    #map {
+      min-height:300px;
+    }
+
+  }
+
+
+    @media (max-width: 480px) {
+      .leaflet-popup-content {
+        width: calc(100vw - 56px);
+        max-width: calc(100vw - 56px);
+      }
+
+      .popup-table th { width: 42%; }
+
+      .popup-table th,
+      .popup-table td {
+        padding: 9px 10px;
+        font-size: 11px;
+      }
+
+      .popup-header { padding: 12px 14px; }
+    }
+
+
+    .custom-popup .leaflet-popup-close-button {
+      width: 34px !important;
+      height: 34px !important;
+      padding: 0 !important;
+      top: 7px !important;
+      right: 7px !important;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff !important;
+      font-family: Arial, sans-serif !important;
+      font-size: 23px !important;
+      font-weight: 300 !important;
+      line-height: 34px !important;
+      border-radius: 50%;
+      opacity: 0.8;
+      transition: background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .custom-popup .leaflet-popup-close-button:hover {
+      background: rgba(255,255,255,0.16);
+      color: #ffffff !important;
+      opacity: 1;
+    }
+
+    .custom-popup .leaflet-popup-close-button:focus-visible {
+      outline: 2px solid #ffffff;
+      outline-offset: -3px;
+      opacity: 1;
+    }
+
+
+    .popup-navigation {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 12px;
+      background: #ffffff;
+      border-top: 1px solid #e5eaf0;
+      font-family: 'Roboto', Arial, sans-serif;
+    }
+
+    .popup-navigation button {
+      border: 1px solid #dbe2ea;
+      border-radius: 6px;
+      background: #f8fafc;
+      color: #17324d;
+      padding: 7px 10px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .popup-navigation button:hover:not(:disabled) { background: #e8eef4; }
+
+    .popup-navigation button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    .popup-navigation span {
+      color: #64748b;
+      font-size: 10px;
+    }
+
+    .mouse-position {
+      background:rgba(255,255,255,0.95);
+      padding:7px 12px;
+      border:1px solid var(--line);
+      border-radius:5px;
+      box-shadow:0 2px 6px rgba(0,0,0,0.15);
+      font-size:12px;
+      color:#17324d;
+      font-weight:600;
+      pointer-events:none;
+    }
+  </style>
+
+
+
+<!-- ================================
+      EN-TÊTE DE LA CARTE INTERACTIVE
+     ================================ -->
+</head>
+<script>
+  // Enregistrement du Service Worker pour le fonctionnement hors connexion.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./service-worker.js')
+        .then(registration => {
+          console.log('Service Worker enregistré :', registration.scope);
+        })
+        .catch(error => {
+          console.error('Erreur Service Worker :', error);
+        });
+    });
+  }
+</script>
+<body>
+<div class="app">
+  <header>
+    <h1>Carte interactive — Université de Sherbrooke</h1>
+    <p>Couches ponctuelles, linéaires et surfaciques · Dispersion des positions mesurées sur la référence 84L061</p>
+  </header>
+  <div class="main">
+
+    <!-- =======================================
+          PANNEAU LATÉRAL DE GESTION DES COUCHES
+         ======================================= -->
+    <aside>
+      <h2>Gestion des couches</h2>
+
+      <!-- GROUPE 1 : GÉOMÉTRIES PONCTUELLES -->
+      <section class="group">
+        <h3><span class="group-title">Géométries ponctuelles</span><span class="group-count" id="count-points">4/4</span></h3>
+
+        <div class="group-actions">
+          <button type="button" data-group-action="activate" data-group="points">
+            Tout activer
+          </button>
+          <button type="button" data-group-action="deactivate" data-group="points">
+            Tout désactiver
+          </button>
+        </div>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-points-1" checked>
+          <span class="swatch" style="background:#000000;border:0px solid #000000;border-radius:50%"></span>
+          Ponctuels
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-points-2" checked>
+          <span class="swatch" style="background:#277da1;border:0px solid #277da1;border-radius:50%"></span>
+          Points mesurés
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-points-3" checked>
+          <span class="swatch" style="background:#fa0707;border:0px solid #fa0707;border-radius:50%"></span>
+          Position moyenne
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-points-4" checked>
+          <span class="swatch" style="background:#09a816;border:0px solid #09a816;border-radius:50%"></span>
+          Repère de référence
+        </label>
+      </section>
+
+      <!-- GROUPE 2 : GÉOMÉTRIE LINÉAIRE -->
+      <section class="group">
+        <h3><span class="group-title">Géométrie linéaire</span><span class="group-count" id="count-lignes">1/1</span></h3>
+
+        <div class="group-actions">
+          <button type="button" data-group-action="activate" data-group="lignes">
+            Tout activer
+          </button>
+          <button type="button" data-group-action="deactivate" data-group="lignes">
+            Tout désactiver
+          </button>
+        </div>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-ligne-1" checked>
+          <span class="swatch" style="height:4px;background:#1565c0"></span>
+          linéaires
+        </label>
+      </section>
+
+      <!-- GROUPE 3 : GÉOMÉTRIES SURFACIQUES -->
+      <section class="group">
+        <h3><span class="group-title">Géométries surfaciques</span><span class="group-count" id="count-surfaciques">4/4</span></h3>
+
+        <div class="group-actions">
+          <button type="button" data-group-action="activate" data-group="surfaciques">
+            Tout activer
+          </button>
+          <button type="button" data-group-action="deactivate" data-group="surfaciques">
+            Tout désactiver
+          </button>
+        </div>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-polygone-1" checked>
+          <span class="swatch" style="background:#04a51956;border:2px solid #04a51a"></span>
+          Surfaciques
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-polygone-2" checked>
+          <span class="swatch" style="background:#1c18f700;border:2px solid #1c18f7"></span>
+          CEP50
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-polygone-3" checked>
+          <span class="swatch" style="background:#0ff10f00;border:2px solid #0ff10f"></span>
+          2DRMS
+        </label>
+
+        <label class="layer">
+          <input type="checkbox" id="toggle-polygone-4" checked>
+          <span class="swatch" style="background:#f0cf1300;border:2px solid #f0cf13"></span>
+          Distribution directionnelle
+        </label>
+      </section>
+
+      <!-- ========================================================
+                             LÉGENDE CARTOGRAPHIQUE
+           ======================================================== -->
+      <section class="group">
+        <h3><span class="group-title">Légende</span></h3>
+
+        <div class="legend-row">
+          <span class="legend-symbol legend-point" style="background:#000000"></span>
+          Ponctuels
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-point" style="background:#277da1"></span>
+          Points mesurés
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-point" style="background:#fa0707"></span>
+          Position moyenne
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-point" style="background:#09a816"></span>
+          Repère de référence
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-line" style="border-color:#1565c0"></span>
+          Linéaires
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-poly" style="background:#04a51960;border-color:#04a51a"></span>
+          Surfaciques
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-poly" style="background:#1c18f700;border-color:#1c18f7"></span>
+          CEP50
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-poly" style="background:#0ff10f00;border-color:#0ff10f"></span>
+          2DRMS
+        </div>
+        <div class="legend-row">
+          <span class="legend-symbol legend-poly" style="background:#f0cf1300;border-color:#f0cf13"></span>
+          Distribution directionnelle
+        </div>
+      </section>
+
+      <!-- =======================================
+           INFORMATIONS CARTOGRAPHIQUES ET CRÉDITS
+           ======================================= -->
+      <div class="map-info">
+
+        <h4>Informations cartographiques</h4>
+
+        <p>
+          <strong>Acquisition des données</strong><br>
+          Données recueillies par téléphone le mardi
+          1er décembre 2026, entre 6 h et 9 h 32. Pour 
+          la dispersion, quinze positions ont été relevées 
+          à intervalles de trois minutes. Leur proximité 
+          nécessite un zoom avant sur le centre culturel 
+          pour distinguer les différentes mesures.
+        </p>
+
+        <p>
+          <strong>Référentiel géodésique</strong><br>
+          WGS84 — EPSG:4326
+        </p>
+
+        <p class="author">
+          <strong>K. Jean Quentin Edikou</strong><br>
+          Université de Sherbrooke · Automne 2026
+        </p>
+
+      </div>
+      
+
+    </aside>
+
+    <!-- ==================================================
+         FENÊTRE PRINCIPALE DE VISUALISATION CARTOGRAPHIQUE
+         ================================================== -->
+    <div id="map" aria-label="Carte interactive"></div>
+  </div>
+</div>
+
+
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script>
+  /* =======================================================
+     7. INITIALISATION DE LA CARTE ET DU FOND CARTOGRAPHIQUE
+     ======================================================= */
+  const map = L.map('map', {
+    zoomControl: true,
+    attributionControl: true,
+    maxZoom: 25
+  }).setView([45.379, -71.927], 16.4);
+
+  // Affichage des coordonnées de la position du curseur.
+  const mousePosition = L.control({ position: 'bottomleft' });
+
+  mousePosition.onAdd = function () {
+    this.container = L.DomUtil.create('div', 'mouse-position');
+    this.container.innerHTML = 'Déplacez le curseur sur la carte';
+    return this.container;
+  };
+
+  map.on('mousemove', function (e) {
+    const lat = e.latlng.lat.toFixed(6);
+    const lng = e.latlng.lng.toFixed(6);
+
+    mousePosition.container.innerHTML =
+      `Latitude : ${lat}° | Longitude : ${lng}°`;
+  });
+
+  mousePosition.addTo(map);
+
+  // Fond OpenStreetMap et attribution obligatoire.
+  L.tileLayer('./tiles/{z}/{x}/{y}.png', {
+  minZoom: 12,
+  maxZoom: 25,
+  maxNativeZoom: 19,
+  attribution: 'Fond cartographique : OpenStreetMap contributors'
+}).addTo(map);
+
+  
+  /* =================================================
+     8. CONFIGURATION DES FICHES DESCRIPTIVES (POPUPS)
+     ================================================= */
+  function popup(feature, layer, layerName) {
+    const props = feature.properties || {};
+
+    // Définition des fiches attributaires propres à chaque couche.
+    const fiches = {
+      'Ponctuels': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['Id', 'Identifiant'],
+              ['Nom', 'Nature de l’objet'],
+              ['Date_heure', 'Date et heure']
+            ]
+          },
+          {
+            titre: 'Coordonnées et altitude',
+            champs: [
+              ['Longitude', 'Coordonnée Est', 'm'],
+              ['Latitude', 'Coordonnée Nord', 'm'],
+              ['Altitude', 'Altitude', 'm']
+            ]
+          },
+          {
+            titre: 'Précision du positionnement',
+            champs: [
+              ['Precision_H', 'Précision horizontale', 'm'],
+              ['Precision_V', 'Précision verticale', 'm']
+            ]
+          },
+          {
+            titre: 'Observations',
+            champs: [
+              ['Remarques', 'Remarques']
+            ]
+          }
+        ]
+      },
+
+      'Points mesurés': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['name', 'Numéro du point'],
+              ['source', 'Source du positionnement'],
+              ['time', 'Date et heure']
+            ]
+          },
+          {
+            titre: 'Position mesurée',
+            champs: [
+              ['E', 'Coordonnée Est', 'm'],
+              ['N', 'Coordonnée Nord', 'm'],
+              ['elevation', 'Altitude', 'm']
+            ]
+          },
+          {
+            titre: 'Position moyenne de référence',
+            champs: [
+              ['Moy_E', 'Est moyen', 'm'],
+              ['Moy_N', 'Nord moyen', 'm']
+            ]
+          },
+          {
+            titre: 'Indicateurs de précision',
+            champs: [
+              ['Ecart_ty_E', 'Écart-type Est', 'm'],
+              ['Ecart_ty_N', 'Écart-type Nord', 'm'],
+              ['DRMS', 'DRMS', 'm'],
+              ['2DRMS', '2DRMS', 'm'],
+              ['CEP50', 'CEP50', 'm'],
+              ['R95', 'R95', 'm']
+            ]
+          },
+          {
+            titre: 'Observations',
+            champs: [
+              ['comment', 'Commentaire']
+            ]
+          }
+        ]
+      },
+
+      'Position moyenne': {
+        sections: [
+          {
+            titre: 'Coordonnées de la position moyenne',
+            champs: [
+              ['XCoord', 'Coordonnée Est', 'm'],
+              ['YCoord', 'Coordonnée Nord', 'm']
+            ]
+          }
+        ]
+      },
+
+      'Repère de référence': {
+        sections: [
+          {
+            titre: 'Identification du repère',
+            champs: [
+              ['MATRICULE', 'Matricule'],
+              ['NO_ORIGINE', 'Numéro d’origine'],
+              ['DESCR_ETAT', 'État du repère'],
+              ['TYPE', 'Type de repère']
+            ]
+          },
+          {
+            titre: 'Coordonnées de référence',
+            champs: [
+              ['Eref', 'Coordonnée Est', 'm'],
+              ['Nref', 'Coordonnée Nord', 'm']
+            ]
+          }
+        ]
+      },
+
+      'Linéaires': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['Id', 'Identifiant'],
+              ['Nom', 'Nature de l’objet'],
+              ['Date_heure', 'Date et heure']
+            ]
+          },
+          {
+            titre: 'Caractéristiques géométriques',
+            champs: [
+              ['Longueur', 'Longueur', 'm']
+            ]
+          },
+          {
+            titre: 'Précision du positionnement',
+            champs: [
+              ['Presicion_H', 'Précision horizontale', 'm']
+            ]
+          },
+          {
+            titre: 'Observations',
+            champs: [
+              ['Remarques', 'Remarques']
+            ]
+          }
+        ]
+      },
+
+      'Surfaciques': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['Id', 'Identifiant'],
+              ['Nom', 'Nature de l’objet'],
+              ['Date_heure', 'Date et heure']
+            ]
+          },
+          {
+            titre: 'Caractéristiques géométriques',
+            champs: [
+              ['Superficie', 'Superficie', 'm²']
+            ]
+          },
+          {
+            titre: 'Précision du positionnement',
+            champs: [
+              ['Precision_H', 'Précision horizontale', 'm']
+            ]
+          },
+          {
+            titre: 'Observations',
+            champs: [
+              ['Remarques', 'Remarques']
+            ]
+          }
+        ]
+      },
+
+      'CEP50': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['Id', 'Identifiant']
+            ]
+          },
+          {
+            titre: 'Coordonnées du centre',
+            champs: [
+              ['XCoord', 'Coordonnée Est', 'm'],
+              ['YCoord', 'Coordonnée Nord', 'm']
+            ]
+          }
+        ]
+      },
+
+      '2DRMS': {
+        sections: [
+          {
+            titre: 'Identification',
+            champs: [
+              ['Id', 'Identifiant']
+            ]
+          },
+          {
+            titre: 'Coordonnées du centre',
+            champs: [
+              ['XCoord', 'Coordonnée Est', 'm'],
+              ['YCoord', 'Coordonnée Nord', 'm']
+            ]
+          }
+        ]
+      },
+
+      'Distribution directionnelle': {
+        sections: [
+          {
+            titre: 'Coordonnées du centre',
+            champs: [
+              ['CenterX', 'Coordonnée Est', 'm'],
+              ['CenterY', 'Coordonnée Nord', 'm']
+            ]
+          },
+          {
+            titre: 'Dispersion et orientation',
+            champs: [
+              ['XStdDist', 'Dispersion suivant X', 'm'],
+              ['YStdDist', 'Dispersion suivant Y', 'm'],
+              ['Rotation', 'Angle de rotation', '°']
+            ]
+          }
+        ]
+      }
+    };
+      
+
+    // Sélection de la fiche correspondant à la couche sélectionnée.
+    const fiche = fiches[layerName];
+
+    // Fonction de formatage des valeurs attributaires.
+    function formaterValeur(value) {
+      if (value === null || value === undefined || value === '') {
+        return 'Non renseigné';
+      }
+
+      if (typeof value === 'number') {
+        return value.toLocaleString('fr-CA', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 3
+        });
+      }
+
+      return String(value);
+    }
+
+    let contenuSections = '';
+
+    if (fiche) {
+      const champsAffiches = new Set();
+
+      // Construction dynamique des différentes sections du tableau.
+      contenuSections = fiche.sections.map(section => {
+        const lignes = section.champs
+          .filter(([champ]) => props[champ] !== undefined)
+          .map(([champ, libelle, unite], index) => {
+            champsAffiches.add(champ);
+
+            // Identification des attributs déjà présentés.
+            const valeur = formaterValeur(props[champ]);
+            const valeurAvecUnite = unite && props[champ] !== null
+              ? `${valeur} ${unite}`
+              : valeur;
+
+            return `
+              <tr class="${index % 2 === 0 ? 'popup-even' : 'popup-odd'}">
+                <th>${escapeHtml(libelle)}</th>
+                <td>${escapeHtml(valeurAvecUnite)}</td>
+              </tr>
+            `;
+          }).join('');
+
+        if (!lignes) return '';
+
+        return `
+          <tr class="popup-section">
+            <td colspan="2">${escapeHtml(section.titre)}</td>
+          </tr>
+          ${lignes}
+        `;
+      }).join('');
+
+      // Ajout automatique des attributs supplémentaires.
+      const autresChamps = Object.entries(props)
+        .filter(([champ]) => !champsAffiches.has(champ) && champ !== 'fid')
+        .map(([champ, valeur], index) => `
+          <tr class="${index % 2 === 0 ? 'popup-even' : 'popup-odd'}">
+            <th>${escapeHtml(champ)}</th>
+            <td>${escapeHtml(formaterValeur(valeur))}</td>
+          </tr>
+        `).join('');
+
+      if (autresChamps) {
+        contenuSections += `
+          <tr class="popup-section">
+            <td colspan="2">Autres informations</td>
+          </tr>
+          ${autresChamps}
+        `;
+      }
+
+    } else {
+      // Affichage générique pour les autres couches.
+      contenuSections = Object.entries(props)
+        .filter(([champ]) => champ !== 'fid')
+        .map(([champ, valeur], index) => `
+          <tr class="${index % 2 === 0 ? 'popup-even' : 'popup-odd'}">
+            <th>${escapeHtml(champ)}</th>
+            <td>${escapeHtml(formaterValeur(valeur))}</td>
+          </tr>
+        `).join('');
+    }
+
+    // Génération du contenu HTML de la fenêtre contextuelle.
+    const contenu = `
+      <div class="popup-header">
+        <div class="popup-category">FICHE DESCRIPTIVE · DONNÉES GNSS</div>
+        <div class="popup-title">${escapeHtml(layerName)}</div>
+      </div>
+
+      <div class="popup-body">
+        <table class="popup-table">
+          <tbody>
+            ${contenuSections || '<tr><td colspan="2">Aucune information disponible</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="popup-footer">
+        Université de Sherbrooke · TP3-GMQ722
+      </div>
+    `;
+
+    // Association de la fiche descriptive à l'entité cartographique.
+    layer.bindPopup(contenu, {
+      maxWidth: 380,
+      className: 'custom-popup',
+      autoPan: true,
+      autoPanPadding: [35, 35],
+      keepInView: true,
+      closeButton: true
+    });
+  }
+   
+  /* ==========================================================
+     9. SÉCURISATION DES INFORMATIONS AFFICHÉES DANS LES POPUPS
+     ========================================================== */
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, ch => ({
+      '&':'&amp;',
+      '<':'&lt;',
+      '>':'&gt;',
+      '"':'&quot;',
+      "'":'&#39;'
+    })[ch]);
+  }
+
+  /* =================================================
+     10. CONFIGURATION DES NEUF COUCHES GÉOGRAPHIQUES
+     ================================================= */
+  const layerConfigs = [
+  {
+    name: 'Ponctuels',
+    file: 'Ponctuels.geojson',
+    checkbox: 'toggle-points-1',
+    pointColor: '#000000',
+    pointRadius: 3
+  },
+  {
+    name: 'Points mesurés',
+    file: 'Points mesurés.geojson',
+    checkbox: 'toggle-points-2',
+    pointColor: '#277da1',
+    pointRadius: 1.5
+  },
+  {
+    name: 'Position moyenne',
+    file: 'Position moyenne.geojson',
+    checkbox: 'toggle-points-3',
+    pointColor: '#fa0707',
+    pointRadius: 2.5
+  },
+  {
+    name: 'Repère de référence',
+    file: 'Repère de référence.geojson',
+    checkbox: 'toggle-points-4',
+    pointColor: '#09a816',
+    pointRadius: 5
+  },
+  {
+    name: 'Linéaires',
+    file: 'Linéaires.geojson',
+    checkbox: 'toggle-ligne-1',
+    lineColor: '#1565c0',
+    lineWeight: 3
+  },
+  {
+    name: 'Surfaciques',
+    file: 'Surfaciques.geojson',
+    checkbox: 'toggle-polygone-1',
+    fillColor: '#04a51a',
+    fillOpacity: 0.25
+  },
+  {
+    name: 'CEP50',
+    file: 'CEP50.geojson',
+    checkbox: 'toggle-polygone-2',
+    fillColor: '#1c18f7',
+    fillOpacity: 0.30
+  },
+  {
+    name: '2DRMS',
+    file: '2DRMS.geojson',
+    checkbox: 'toggle-polygone-3',
+    fillColor: '#0ff10f',
+    fillOpacity: 0.20
+  },
+  {
+    name: 'Distribution directionnelle',
+    file: 'Distribution directionnelle.geojson',
+    checkbox: 'toggle-polygone-4',
+    fillColor: '#f0cf13',
+    fillOpacity: 0.25
+  }
+];
+
+  /* ==========================================
+     11. GESTION ET SUIVI DES COUCHES CHARGÉES
+     ========================================== */
+  const loadedLayers = new Map();
+
+  /* ===================================================
+     12. REGROUPEMENT DES COUCHES PAR TYPE DE GÉOMÉTRIE
+     =================================================== */
+  const groupesCouches = {
+    points: layerConfigs.filter(config =>
+      config.checkbox.startsWith('toggle-points-')
+    ),
+
+    lignes: layerConfigs.filter(config =>
+      config.checkbox.startsWith('toggle-ligne-')
+    ),
+
+    surfaciques: layerConfigs.filter(config =>
+      config.checkbox.startsWith('toggle-polygone-')
+    )
+  };
+
+  /* ===================================================
+     13. ACTUALISATION DES COMPTEURS DE COUCHES ACTIVES
+     =================================================== */
+  function actualiserCompteurs() {
+
+    const identifiantsCompteurs = {
+      points: 'count-points',
+      lignes: 'count-lignes',
+      surfaciques: 'count-surfaciques'
+    };
+
+    Object.entries(groupesCouches).forEach(([nom, configs]) => {
+
+      const total = configs.length;
+
+      const actifs = configs.filter(config => {
+        const checkbox = document.getElementById(config.checkbox);
+        return checkbox && checkbox.checked;
+      }).length;
+
+      const compteur = document.getElementById(
+        identifiantsCompteurs[nom]
+      );
+
+      if (compteur) {
+        compteur.textContent = `${actifs}/${total}`;
+      }
+
+    });
+  }
+
+  // Initialisation des compteurs.
+  actualiserCompteurs();
+
+  /* ===========================================
+     14. GESTION INDIVIDUELLE DES CASES À COCHER
+     =========================================== */
+  layerConfigs.forEach(config => {
+    const checkbox = document.getElementById(config.checkbox);
+
+    if (checkbox) {
+      checkbox.addEventListener('change', () => {
+
+        actualiserCompteurs();
+
+        const layer = loadedLayers.get(config.checkbox);
+
+        if (!layer) return;
+
+        if (checkbox.checked) {
+          map.addLayer(layer);
+        } else {
+          map.removeLayer(layer);
+        }
+      });
+    }
+  });
+
+  /* ==========================================================
+     15. COMMANDES D'ACTIVATION ET DE DÉSACTIVATION DES GROUPES
+     ========================================================== */
+  document.querySelectorAll('[data-group-action]').forEach(button => {
+
+    button.addEventListener('click', () => {
+
+      const groupe = button.dataset.group;
+      const action = button.dataset.groupAction;
+
+      const activer = action === 'activate';
+
+      groupesCouches[groupe].forEach(config => {
+
+        const checkbox = document.getElementById(config.checkbox);
+        const layer = loadedLayers.get(config.checkbox);
+
+        if (checkbox) {
+          checkbox.checked = activer;
+        }
+
+        if (layer) {
+          if (activer) {
+            map.addLayer(layer);
+          } else {
+            map.removeLayer(layer);
+          }
+        }
+
+      });
+
+      // Actualisation du compteur du groupe
+      actualiserCompteurs();
+
+    });
+
+  });
+
+  /* ===========================================================
+     16. REPLIEMENT ET DÉPLIEMENT DES GROUPES DU PANNEAU LATÉRAL
+     =========================================================== */
+  document.querySelectorAll('.group').forEach(group => {
+
+    const titre = group.querySelector('h3');
+
+    // Rendre le groupe Légende repliable.
+    if (!group.querySelector('h3')) return;
+
+    titre.setAttribute('role', 'button');
+    titre.setAttribute('tabindex', '0');
+    titre.setAttribute('aria-expanded', 'true');
+
+    function basculerGroupe() {
+      const replie = group.classList.toggle('collapsed');
+
+      titre.setAttribute('aria-expanded', String(!replie));
+    }
+
+    titre.addEventListener('click', basculerGroupe);
+
+    titre.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        basculerGroupe();
+      }
+    });
+
+  });
+
+  /* ===================================================
+      17. CHARGEMENT ET INTÉGRATION DES DONNÉES GEOJSON
+     =================================================== */
+  
+     // Lecture des fichiers GeoJSON.
+     async function chargerCouches() {
+
+    // Vérification de la réponse du serveur.
+    for (const config of layerConfigs) {
+
+      try {
+        const response = await fetch(`geojson/${encodeURIComponent(config.file)}`);
+
+        if (!response.ok) {
+          throw new Error(`Erreur HTTP ${response.status}`);
+        }
+
+        // Récupération des données géographiques.
+        const data = await response.json();
+
+        // Configuration des fenêtres contextuelles.
+        const options = {
+          onEachFeature: (feature, layer) => {
+            popup(feature, layer, config.name);
+          }
+        };
+
+        // Définition du style des entités ponctuelles.
+        if (config.pointColor) {
+          options.pointToLayer = (feature, latlng) => {
+            return L.circleMarker(latlng, {
+              radius: config.pointRadius,
+              color: config.pointColor,
+              weight: 2,
+              opacity: 1,
+              fillColor: config.pointColor,
+              fillOpacity: 0.95
+            });
+          };
+        }
+
+        // Définition du style des entités linéaires.
+        if (config.lineColor) {
+          options.style = {
+            color: config.lineColor,
+            weight: config.lineWeight,
+            opacity: 0.95,
+            lineCap: 'round',
+            lineJoin: 'round'
+          };
+        }
+
+        // Définition du style des entités surfaciques.
+        if (config.fillColor) {
+          const avecRemplissage = config.name === 'Surfaciques';
+
+          options.style = {
+            color: config.fillColor,
+            weight: 2,
+            opacity: 1,
+            fillColor: config.fillColor,
+            fill: avecRemplissage,
+            fillOpacity: avecRemplissage ? config.fillOpacity : 0
+          };
+        }
+
+        // Création des couches cartographiques.
+        const layer = L.geoJSON(data, options);
+
+        // Navigation entre les entités d'une même couche.
+        const objets = layer.getLayers();
+
+        objets.forEach((objet, index) => {
+
+          objet.on('popupopen', event => {
+
+            const popupElement = event.popup.getElement();
+            const contenu = popupElement?.querySelector('.leaflet-popup-content');
+
+            if (!contenu || contenu.querySelector('.popup-navigation')) return;
+
+            const navigation = document.createElement('div');
+            navigation.className = 'popup-navigation';
+
+            navigation.innerHTML = `
+              <button type="button" class="popup-prev"
+                ${index === 0 ? 'disabled' : ''}>
+                ← Précédent
+              </button>
+
+              <span>${index + 1} / ${objets.length}</span>
+
+              <button type="button" class="popup-next"
+                ${index === objets.length - 1 ? 'disabled' : ''}>
+                Suivant →
+              </button>
+            `;
+
+            contenu.appendChild(navigation);
+
+            const precedent = navigation.querySelector('.popup-prev');
+            const suivant = navigation.querySelector('.popup-next');
+
+            L.DomEvent.disableClickPropagation(navigation);
+
+            precedent.addEventListener('click', () => {
+              if (index > 0) objets[index - 1].openPopup();
+            });
+
+            suivant.addEventListener('click', () => {
+              if (index < objets.length - 1) objets[index + 1].openPopup();
+            });
+          });
+        });
+
+        // Enregistrement des couches chargées.
+        loadedLayers.set(config.checkbox, layer);
+
+        // Activation initiale des couches selon les cases à cocher.
+        const checkbox = document.getElementById(config.checkbox);
+
+        if (checkbox?.checked !== false) {
+          layer.addTo(map);
+        }
+
+        console.log(`Couche chargée avec succès : ${config.name}`);
+
+      } catch (error) {
+        console.error(
+          `Impossible de charger la couche ${config.name} :`,
+          error
+        );
+      }
+    }
+  }
+
+  /* =========================================================
+      18. LANCEMENT DU CHARGEMENT DES COUCHES CARTOGRAPHIQUES
+     ========================================================= */
+  chargerCouches();
+
+  /* =====================================
+     19. AJOUT DE L'ÉCHELLE CARTOGRAPHIQUE
+     ===================================== */
+  L.control.scale({
+    position:'bottomleft', 
+    imperial:false, 
+    metric:true, 
+    maxWidth:200, 
+    updateWhenIdle:true
+  }).addTo(map);
+
+  
+
+  /* =====================================================
+     20. CRÉATION DU PANNEAU DES COMMANDES CARTOGRAPHIQUES
+     =====================================================
+
+      Trois commandes sont disponibles :
+      1. Géolocalisation de l'utilisateur.
+      2. Exploration avec Google Street View.
+      3. Retour à l'emprise cartographique initiale.
+
+     ===================================================== */
+  const customControl = L.control({ position: 'topright' });
+
+  // Construction du conteneur et intégration des trois boutons et de leurs icônes.
+  customControl.onAdd = function() {
+    const container = L.DomUtil.create(
+      'div',
+      'custom-map-control'
+    );
+
+    container.innerHTML = `
+      <button type="button" id="locate-btn"
+        title="Afficher ma position"
+        aria-label="Afficher ma position">
+        <img src="assets/icons/location-crosshairs-solid-full.svg"
+          alt="">
+      </button>
+
+      <button type="button" id="streetview-btn"
+        title="Explorer avec Google Street View"
+        aria-label="Explorer avec Google Street View">
+        <img src="assets/icons/street-view-solid-full.svg"
+          alt="">
+      </button>
+
+      <button type="button" id="reset-view-btn"
+        title="Revenir à la vue initiale"
+        aria-label="Revenir à la vue initiale">
+        <img src="assets/icons/house-solid-full.svg"
+          alt="">
+      </button>
+    `;
+
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
+
+    return container;
+  };
+
+  // Ajout du panneau de commandes à la carte.
+  customControl.addTo(map);
+
+  /* ===============================================
+     21. BOUTON 1 : GÉOLOCALISATION DE L'UTILISATEUR
+     =============================================== */
+  let positionMarker = null;
+  let positionCircle = null;
+
+  document.getElementById('locate-btn').addEventListener('click', () => {
+
+    if (!navigator.geolocation) {
+      alert("La géolocalisation n'est pas disponible sur ce navigateur.");
+      return;
+    }
+
+    map.locate({
+      setView: true,
+      maxZoom: 18,
+      enableHighAccuracy: true
+    });
+  });
+
+  // Affichage du marqueur de position et du cercle d'incertitude.
+  map.on('locationfound', event => {
+
+    if (positionMarker) {
+      map.removeLayer(positionMarker);
+    }
+
+    if (positionCircle) {
+      map.removeLayer(positionCircle);
+    }
+
+    positionMarker = L.marker(event.latlng)
+      .addTo(map)
+      .bindPopup("Vous êtes ici.")
+      .openPopup();
+
+    positionCircle = L.circle(event.latlng, {
+      radius: event.accuracy,
+      color: '#1769aa',
+      fillColor: '#277da1',
+      fillOpacity: 0.12,
+      weight: 1
+    }).addTo(map);
+  });
+
+  // Gestion des erreurs de géolocalisation.
+  map.on('locationerror', event => {
+    alert("Impossible de déterminer votre position : " + event.message);
+  });
+
+
+  /* ====================================================
+      22. BOUTON 2 : EXPLORATION AVEC GOOGLE STREET VIEW
+     ==================================================== */
+  const streetButton = document.getElementById('streetview-btn');
+
+  let streetViewActive = false;
+
+  streetButton.addEventListener('click', () => {
+
+    streetViewActive = !streetViewActive;
+
+    streetButton.classList.toggle('active', streetViewActive);
+
+    if (streetViewActive) {
+      map.getContainer().style.cursor = 'crosshair';
+      streetButton.title = "Cliquez sur un emplacement de la carte";
+    } else {
+      map.getContainer().style.cursor = '';
+      streetButton.title = "Explorer avec Google Street View";
+    }
+  });
+
+  /* ========================================================
+      23. BOUTON 3 : RETOUR À LA VUE CARTOGRAPHIQUE INITIALE
+     ======================================================== */
+  document.getElementById('reset-view-btn').addEventListener('click', () => {
+
+    map.setView([45.379, -71.927], 16.4);
+
+  });
+
+  /* ============================================================
+      24. SÉLECTION D'UN EMPLACEMENT ET OUVERTURE DE STREET VIEW
+     ============================================================ */
+  map.on('click', event => {
+
+    if (!streetViewActive) return;
+
+    const lat = event.latlng.lat;
+    const lng = event.latlng.lng;
+
+    const url = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
+
+    window.open(url, '_blank', 'noopener');
+
+    streetViewActive = false;
+    streetButton.classList.remove('active');
+    streetButton.title = "Explorer avec Google Street View";
+    map.getContainer().style.cursor = '';
+});
+</script>
+</body>
+</html>
