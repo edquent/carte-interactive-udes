@@ -1024,6 +1024,16 @@
     maxZoom: 25
   }).setView([45.379, -71.927], 16.4);
 
+  // Création des niveaux de superposition cartographique.
+  map.createPane('polygonsPane');
+  map.getPane('polygonsPane').style.zIndex = 410;
+
+  map.createPane('linesPane');
+  map.getPane('linesPane').style.zIndex = 420;
+
+  map.createPane('pointsPane');
+  map.getPane('pointsPane').style.zIndex = 430;
+
   // Commandes de zoom en bas à droite.
   L.control.zoom({
     position: 'bottomright'
@@ -1696,6 +1706,7 @@
         if (config.pointColor) {
           options.pointToLayer = (feature, latlng) => {
             return L.circleMarker(latlng, {
+              pane: 'pointsPane',
               radius: config.pointRadius,
               color: config.pointColor,
               weight: 2,
@@ -1709,6 +1720,7 @@
         // Définition du style des entités linéaires.
         if (config.lineColor) {
           options.style = {
+            pane: 'linesPane',
             color: config.lineColor,
             weight: config.lineWeight,
             opacity: 0.95,
@@ -1722,6 +1734,7 @@
           const avecRemplissage = config.name === 'Surfaciques';
 
           options.style = {
+            pane: 'polygonsPane',
             color: config.fillColor,
             weight: 2,
             opacity: 1,
@@ -1730,7 +1743,7 @@
             fillOpacity: avecRemplissage ? config.fillOpacity : 0
           };
 
-          // Centrage des entités dans la vue mobile.
+          /* Cadrage automatique de toutes les couches sur téléphone */
           if (window.matchMedia('(max-width: 700px)').matches) {
 
             const limites = L.latLngBounds([]);
@@ -1746,7 +1759,12 @@
             });
 
             if (limites.isValid()) {
-              map.setView(limites.getCenter(), map.getZoom());
+              map.fitBounds(limites, {
+                paddingTopLeft: [25, 25],
+                paddingBottomRight: [25, 55],
+                maxZoom: 15.5,
+                animate: false
+              });
             }
           }
         }
